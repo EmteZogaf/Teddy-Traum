@@ -2,7 +2,9 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#101b2c">
 <title>Teddy Traum — Kuschel-Krieg im Schlafzimmer</title>
 <style>
   :root {
@@ -14,14 +16,19 @@
     --muted: #b9c4d2;
     --line: rgba(246, 231, 200, .18);
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    overscroll-behavior: none; touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
   body {
     background: var(--night);
     color: var(--cream);
     font-family: "Trebuchet MS", "Arial Rounded MT Bold", Arial, sans-serif;
   }
-  #game-shell { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: var(--night); }
+  #game-shell { position: relative; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; background: var(--night); }
+  button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #game { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
   .hidden { display: none !important; }
 
@@ -142,26 +149,151 @@
     background: rgba(13, 24, 39, .72); color: var(--muted); font-size: 11px; cursor: pointer;
   }
   #mute-btn:hover { color: var(--cream); background: rgba(35, 51, 68, .9); }
+  /* ---------- Touch-Steuerung für Mobiltelefone ---------- */
+  .touch-only { display: none !important; }
+  .t-touch { display: none; }
+  #hug-btn { display: none; }
+  #joystick { display: none; }
+  #rotate-hint { display: none; }
+
+  #joystick {
+    position: fixed; left: 0; top: 0; z-index: 5;
+    width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%;
+    border: 2px solid rgba(246, 231, 200, .36);
+    background: radial-gradient(circle, rgba(13, 24, 39, .16), rgba(13, 24, 39, .44));
+    box-shadow: 0 10px 26px rgba(3, 10, 20, .28); pointer-events: none; will-change: transform;
+  }
+  body.touch #joystick.on { display: block; }
+  #joy-knob {
+    position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(246, 231, 200, .95), rgba(230, 173, 98, .88));
+    box-shadow: 0 6px 16px rgba(3, 10, 20, .35), inset 0 0 0 2px rgba(255, 255, 255, .22);
+    will-change: transform;
+  }
+
+  body.touch .desktop-only { display: none !important; }
+  body.touch .controls .touch-only { display: flex !important; }
+
+  body.touch #hug-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: 84px; height: 84px; padding: 0; pointer-events: auto; z-index: 4;
+    border: 2px solid rgba(246, 231, 200, .36); border-radius: 50%;
+    background: rgba(13, 24, 39, .80); color: var(--cream);
+    font-size: 11px; font-weight: 800; letter-spacing: .05em; line-height: 1;
+    box-shadow: 0 8px 22px rgba(3, 10, 20, .35); backdrop-filter: blur(6px);
+  }
+  #hug-btn .hb-label { font-size: 10px; }
+  #hug-btn #hug-btn-pct { font-size: 12px; color: var(--muted); font-weight: 700; }
+  body.touch #hug-btn.ready {
+    color: #27302f; border-color: rgba(255, 255, 255, .55);
+    background: radial-gradient(circle at 50% 34%, #fff2d8, var(--honey) 62%, #b97a34);
+    animation: hugPulse 1.15s ease-in-out infinite;
+  }
+  body.touch #hug-btn.ready #hug-btn-pct { color: #27302f; }
+  body.touch #hug-btn.ready .hb-label { color: #27302f; }
+  #hug-btn:active { transform: scale(.93); }
+  @keyframes hugPulse {
+    0%, 100% { box-shadow: 0 8px 22px rgba(3, 10, 20, .35), 0 0 0 0 rgba(230, 173, 98, .55); }
+    50% { box-shadow: 0 8px 22px rgba(3, 10, 20, .35), 0 0 0 13px rgba(230, 173, 98, 0); }
+  }
+
+  body.touch .t-desktop { display: none; }
+  body.touch .t-touch { display: inline; }
+  body.touch #throw-btn {
+    right: calc(25px + env(safe-area-inset-right, 0px)); bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+    width: 62px; height: 62px; padding: 0; border-radius: 50%; z-index: 4;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 800; letter-spacing: .06em;
+    background: rgba(13, 24, 39, .80); backdrop-filter: blur(6px);
+  }
+  body.touch #throw-btn:disabled { opacity: .30; }
+  body.touch #throw-btn:active:not(:disabled) { transform: scale(.93); }
+
+  body.touch #pause-btn {
+    top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px));
+    width: 44px; height: 44px; z-index: 5;
+  }
+  body.touch #mute-btn {
+    top: calc(58px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px));
+    bottom: auto; font-size: 10px; padding: 6px 9px; z-index: 5;
+  }
+
+  body.touch .hud-top {
+    top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px));
+    right: auto; justify-content: flex-start; gap: 6px;
+  }
+  body.touch .hud-card { min-width: 74px; padding: 6px 9px 7px; border-radius: 12px; }
+  body.touch .hud-card strong { font-size: 17px; }
+  body.touch .hud-label { font-size: 8px; letter-spacing: .10em; }
+  body.touch .wave-card { min-width: 50px; }
+  body.touch .build-badge {
+    top: calc(132px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px));
+    max-width: 170px; padding: 5px 7px; font-size: 8px;
+  }
+  body.touch .boss-hud {
+    top: calc(56px + env(safe-area-inset-top, 0px)); width: min(280px, 62vw); padding: 6px 10px 7px;
+  }
+  body.touch .boss-hud span { font-size: 9px; }
+  body.touch .boss-hud strong { margin: 2px 0 5px; font-size: 11px; }
+  body.touch .upgrade-track {
+    top: calc(58px + env(safe-area-inset-top, 0px)); width: min(230px, 54vw); padding: 6px 10px;
+  }
+  body.touch .hug-panel {
+    left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: 204px; padding: 7px 10px 8px; border-radius: 13px;
+  }
+  body.touch #combo { white-space: nowrap; }
+  body.touch .hug-panel .meter { margin: 6px 0 0; height: 8px; }
+  body.touch .hug-head { font-size: 10px; }
+  body.touch #hug-text { display: none; }
+
+  #rotate-hint {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    top: calc(170px + env(safe-area-inset-top, 0px));
+    z-index: 2; padding: 7px 13px; border: 1px solid var(--line); border-radius: 999px;
+    background: rgba(13, 24, 39, .78); color: var(--muted); font-size: 11px; white-space: nowrap;
+    pointer-events: none;
+  }
+  @media (orientation: portrait) and (pointer: coarse) {
+    body.touch #overlay.hidden ~ #rotate-hint { display: block; }
+  }
+
   @media (max-width: 700px) {
-    #overlay { padding: 12px; align-items: flex-end; background: rgba(8, 17, 30, .48); }
-    .panel { width: 100%; padding: 16px 18px; border-radius: 20px; max-height: 40vh; overflow-y: auto; }
+    #overlay { padding: 12px; align-items: flex-end; background: linear-gradient(0deg, rgba(8, 17, 30, .86), rgba(8, 17, 30, .30)); }
+    .panel {
+      width: 100%; padding: 16px 18px; border-radius: 20px;
+      max-height: 64vh; max-height: 64dvh; overflow-y: auto;
+      touch-action: pan-y; overscroll-behavior: contain;
+    }
+    #menu-panel { max-height: 72vh; max-height: 72dvh; }
+    #reward-panel { width: 100%; }
+    .reward-options { grid-template-columns: 1fr; }
+    .reward-choice { padding: 12px; }
     h1 { font-size: 36px; margin: 8px 0 10px; }
     .panel p { font-size: 12px; margin-bottom: 10px; }
     .controls { margin: 10px 0 14px; }
-    .controls div:nth-child(1), .controls div:nth-child(2), .controls div:nth-child(3) { display: none; }
-    .best { display: none; }
-    #reward-panel { width: 100%; }
-    .reward-options { grid-template-columns: 1fr; }
-    .boss-hud { top: 78px; width: 260px; }
-    .upgrade-track { top: 78px; width: 210px; }
-    .build-badge { top: 76px; left: 12px; max-width: 210px; }
-    #throw-btn { right: 12px; bottom: 64px; }
-    .hud-top { top: 12px; left: 12px; right: 60px; gap: 6px; }
-    .hud-card { min-width: 82px; padding: 8px 9px; }
-    .hud-card strong { font-size: 18px; }
-    .hug-panel { left: 12px; bottom: 12px; width: 230px; }
-    #pause-btn { top: 12px; right: 12px; }
-    #mute-btn { right: 12px; bottom: 12px; }
+  }
+
+  @media (max-height: 560px) {
+    #overlay { padding: 10px 16px; align-items: center; }
+    .panel {
+      width: min(430px, 62vw); padding: 16px 20px; border-radius: 20px;
+      max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow-y: auto;
+      touch-action: pan-y; overscroll-behavior: contain;
+    }
+    #reward-panel { width: min(760px, 94vw); }
+    .reward-options { gap: 8px; margin-top: 10px; }
+    .reward-choice { padding: 10px; }
+    h1 { font-size: 36px; margin: 6px 0 8px; }
+    h2 { font-size: 24px; margin-bottom: 6px; }
+    .panel p { font-size: 12px; margin-bottom: 8px; line-height: 1.4; }
+    .eyebrow { font-size: 10px; }
+    .controls { margin: 8px 0 12px; gap: 5px; font-size: 11px; }
+    .primary { padding: 10px 14px; }
+    .score-big { margin: 8px 0 4px; font-size: 28px; }
+    .best { margin-top: 8px !important; }
   }
 </style>
 </head>
@@ -191,7 +323,8 @@
       <div class="meter"><div id="hug-fill"></div></div>
       <div id="hug-text">Sammle Sterne, um Energie zu laden.</div>
     </div>
-    <button id="throw-btn" aria-label="Traum-Wurf abfeuern" title="Traum-Wurf (F)">Traum-Wurf · F</button>
+    <button id="hug-btn" aria-label="Gruppenknuddel auslösen" title="Gruppenknuddel (Leertaste)"><span class="hb-label">KNUDDEL</span><span id="hug-btn-pct">0 %</span></button>
+    <button id="throw-btn" aria-label="Traum-Wurf abfeuern" title="Traum-Wurf (F)"><span class="t-desktop">Traum-Wurf · F</span><span class="t-touch">WURF</span></button>
     <button id="pause-btn" aria-label="Spiel pausieren" title="Pause (P)">Ⅱ</button>
   </div>
 
@@ -201,10 +334,13 @@
       <h1>TEDDY<br><span>TRAUM</span></h1>
       <p>Zwei Bären. Ein Creeper. Ein Boss.<br>Fünf Upgrades einsammeln — dann stellt sich Samt-Muffin dir in den Weg. Danach wird die Runde härter.</p>
       <div class="controls">
-        <div><kbd>WASD</kbd> oder <kbd>PFEILE</kbd><span>— goldenen Bären bewegen</span></div>
-        <div><kbd>SPACE</kbd><span>— Gruppenknuddel-Schild, wenn die Energie voll ist</span></div>
-        <div><kbd>F</kbd><span>— Traum-Wurf auf den Boss oder Creeper</span></div>
-        <div><kbd>MAUS / TOUCH</kbd><span>— Ziel antippen oder ziehen</span></div>
+        <div class="desktop-only"><kbd>WASD</kbd> oder <kbd>PFEILE</kbd><span>— goldenen Bären bewegen</span></div>
+        <div class="desktop-only"><kbd>SPACE</kbd><span>— Gruppenknuddel-Schild, wenn die Energie voll ist</span></div>
+        <div class="desktop-only"><kbd>F</kbd><span>— Traum-Wurf auf den Boss oder Creeper</span></div>
+        <div class="desktop-only"><kbd>MAUS</kbd><span>— Ziel antippen oder ziehen</span></div>
+        <div class="touch-only"><kbd>DAUMEN</kbd><span>— irgendwo halten und ziehen: Bär läuft in die Richtung</span></div>
+        <div class="touch-only"><kbd>KNUDDEL</kbd><span>— Gruppenknuddel, sobald die Energie voll ist</span></div>
+        <div class="touch-only"><kbd>WURF</kbd><span>— Traum-Wurf auf den Boss (im Bosskampf)</span></div>
       </div>
       <button id="start-btn" class="primary">Neue Traumwelt starten →</button>
       <p class="best">Bestwert: <span id="menu-best">0</span> · Upgrades gehen mit dem Tod der Runde verloren.</p>
@@ -245,6 +381,8 @@
   </div>
 
   <button id="mute-btn" aria-label="Ton ein oder aus">Ton: an</button>
+  <div id="joystick" aria-hidden="true"><div id="joy-knob"></div></div>
+  <div id="rotate-hint" aria-hidden="true">↻ Querformat gibt der Arena mehr Platz</div>
 </main>
 
 <script>
