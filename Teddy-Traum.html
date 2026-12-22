@@ -403,7 +403,7 @@
     star: '#ffe8a3', starGlow: '#f7c96b', lime: '#a8e63f', limeDark: '#5e9e32',
     heart: '#f3b39d', white: '#fff8e8', honey: '#e6ad62', bossNose: '#171717'
   };
-  const view = { dpr: 1, scale: 1, ox: 0, oy: 0 };
+  const view = { dpr: 1, scale: 1, ox: 0, oy: 0, w: innerWidth, h: innerHeight };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -433,6 +433,68 @@
     keys: Object.create(null), pointer: { active: false, hasTarget: false, x: 0, y: 0 },
     muted: false, audio: null
   };
+
+  // Touch-Steuerung (Mobiltelefon): schwebender Joystick + KNUDDEL-/WURF-Buttons.
+  const touchUI = { enabled: false, joy: { id: null, ox: 0, oy: 0, x: 0, y: 0 }, maxR: 58 };
+  function enableTouchUI() {
+    if (touchUI.enabled) return;
+    touchUI.enabled = true;
+    document.body.classList.add('touch');
+    resize();
+  }
+  function startJoystick(e) {
+    const j = touchUI.joy;
+    j.id = e.pointerId; j.ox = e.clientX; j.oy = e.clientY; j.x = 0; j.y = 0;
+    state.pointer.hasTarget = false; state.pointer.active = false;
+    state.keys = Object.create(null);
+    $('joystick').style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
+    $('joy-knob').style.transform = 'translate(0px,0px)';
+    $('joystick').classList.add('on');
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  function moveJoystick(e) {
+    const j = touchUI.joy;
+    const dx = e.clientX - j.ox, dy = e.clientY - j.oy;
+    const len = Math.hypot(dx, dy), dead = 7;
+    if (len <= dead) { j.x = 0; j.y = 0; }
+    else {
+      const mag = Math.min(1, (len - dead) / (touchUI.maxR - dead));
+      j.x = dx / len * mag; j.y = dy / len * mag;
+    }
+    const k = len > 0 ? Math.min(1, len / touchUI.maxR) : 0;
+    $('joy-knob').style.transform = 'translate(' + (dx * k) + 'px,' + (dy * k) + 'px)';
+  }
+  function endJoystick() {
+    const j = touchUI.joy;
+    if (j.id === null && !$('joystick').classList.contains('on')) return;
+    j.id = null; j.x = 0; j.y = 0;
+    $('joystick').classList.remove('on');
+    $('joy-knob').style.transform = 'translate(0px,0px)';
+  }
+  function resetTouchInput() {
+    endJoystick();
+    state.pointer.active = false; state.pointer.hasTarget = false; state.keys = Object.create(null);
+  }
+  function goImmersive() {
+    if (!touchUI.enabled) return;
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        const p = el.requestFullscreen({ navigationUI: 'hide' });
+        if (p && p.then) p.then(lockLandscape, () => {});
+        return;
+      }
+      lockLandscape();
+    } catch (e) {}
+  }
+  function lockLandscape() {
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        const q = screen.orientation.lock('landscape');
+        if (q && q.catch) q.catch(() => {});
+      }
+    } catch (e) {}
+  }
 
   const UPGRADES = [
     { id: 'speed', name: 'Flug-Fell', description: '+25 Tempo für beide Bären', apply: () => { state.moveSpeed = Math.min(390, state.moveSpeed + 25); } },
@@ -484,6 +546,8 @@
     state.upgrades = []; state.pendingRewards = []; state.boss = null;
     state.projectiles = []; state.enemyShots = []; state.shake = 0; state.hudTimer = 0;
     state.keys = Object.create(null); state.pointer.hasTarget = false; state.pointer.active = false;
+    endJoystick();
+    goImmersive();
     startRoom(1);
     ensureAudio(); tone(523, .12, 'sine', .025);
   }
@@ -587,6 +651,7 @@
   }
 
   function showPanel(id) {
+    resetTouchInput();
     $('overlay').classList.remove('hidden');
     for (const panel of ['menu-panel', 'pause-panel', 'end-panel', 'reward-panel', 'victory-panel']) {
       $(panel).classList.toggle('hidden', panel !== id);
@@ -615,9 +680,9 @@
   }
   function togglePause() {
     if (state.mode === 'playing') {
-      state.mode = 'paused'; showPanel('pause-panel');
+      state.mode = 'paused'; resetTouchInput(); showPanel('pause-panel');
     } else if (state.mode === 'paused') {
-      state.mode = 'playing'; hideOverlay();
+      state.mode = 'playing'; resetTouchInput(); hideOverlay();
     }
   }
 
@@ -627,9 +692,12 @@
     $('hearts').textContent = '♥ '.repeat(state.hearts) + '♡ '.repeat(Math.max(0, state.maxHearts - state.hearts));
     $('hug-fill').style.width = state.hug + '%';
     $('combo').textContent = 'KETTE x' + state.combo;
-    $('hug-text').textContent = state.hug >= 100
-      ? 'SPACE oder antippen: GRUPPENKNUDDEL!'
+    const hugReady = state.hug >= 100;
+    $('hug-text').textContent = hugReady
+      ? (touchUI.enabled ? 'KNUDDEL-Button: GRUPPENKNUDDEL!' : 'SPACE oder antippen: GRUPPENKNUDDEL!')
       : 'Noch ' + Math.ceil(100 - state.hug) + ' % bis zum Gruppenknuddel.';
+    $('hug-btn').classList.toggle('ready', hugReady);
+    $('hug-btn-pct').textContent = hugReady ? 'BEREIT' : Math.floor(state.hug) + ' %';
     $('menu-best').textContent = state.best.toLocaleString('de-DE');
     $('build-badge').textContent = 'BUILD · ' + (state.upgrades.length ? state.upgrades.join(' · ') : 'keine Upgrades');
     const trackActive = state.phase === 'combat';
@@ -874,7 +942,9 @@
     if (state.keys['arrowright'] || state.keys['d']) ix++;
     if (state.keys['arrowup'] || state.keys['w']) iy--;
     if (state.keys['arrowdown'] || state.keys['s']) iy++;
-    if (state.pointer.hasTarget) {
+    if (touchUI.joy.id !== null && (touchUI.joy.x || touchUI.joy.y)) {
+      ix = touchUI.joy.x; iy = touchUI.joy.y;
+    } else if (state.pointer.hasTarget) {
       const dx = state.pointer.x - p.x, dy = state.pointer.y - p.y;
       const d = Math.hypot(dx, dy);
       if (d > 8) { ix = dx / d; iy = dy / d; }
@@ -1393,8 +1463,8 @@
 
   function beginFrame() {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
-    ctx.fillStyle = C.night; ctx.fillRect(0, 0, innerWidth, innerHeight);
+    ctx.clearRect(0, 0, view.w, view.h);
+    ctx.fillStyle = C.night; ctx.fillRect(0, 0, view.w, view.h);
     ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, view.dpr * view.ox, view.dpr * view.oy);
   }
 
@@ -1418,10 +1488,14 @@
   }
 
   function resize() {
-    view.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(innerWidth * view.dpr); canvas.height = Math.floor(innerHeight * view.dpr);
-    view.scale = Math.min(innerWidth / W, innerHeight / H);
-    view.ox = (innerWidth - W * view.scale) / 2; view.oy = (innerHeight - H * view.scale) / 2;
+    view.w = canvas.clientWidth || innerWidth;
+    view.h = canvas.clientHeight || innerHeight;
+    // Pixel-Budget: scharfe Darstellung, aber kein 4K-Backbuffer auf dem Handy.
+    const budgetCap = Math.sqrt(2600000 / Math.max(1, view.w * view.h));
+    view.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, touchUI.enabled ? 1.75 : 2, budgetCap));
+    canvas.width = Math.floor(view.w * view.dpr); canvas.height = Math.floor(view.h * view.dpr);
+    view.scale = Math.min(view.w / W, view.h / H);
+    view.ox = (view.w - W * view.scale) / 2; view.oy = (view.h - H * view.scale) / 2;
   }
   function toVirtual(e) {
     const rect = canvas.getBoundingClientRect();
@@ -1469,11 +1543,22 @@
     if (k === 'f' && !e.repeat) throwDream();
   });
   window.addEventListener('keyup', e => { delete state.keys[e.key.toLowerCase()]; });
-  window.addEventListener('blur', () => { state.keys = Object.create(null); state.pointer.active = false; });
+  window.addEventListener('blur', () => { resetTouchInput(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.mode === 'playing') togglePause(); });
+  document.addEventListener('contextmenu', e => { if (touchUI.enabled) e.preventDefault(); });
+
+  $('hug-btn').addEventListener('click', () => activateHug());
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) enableTouchUI();
+  window.addEventListener('touchstart', () => enableTouchUI(), { passive: true, once: true });
 
   canvas.addEventListener('pointerdown', e => {
     if (state.mode !== 'playing') return;
+    if (e.pointerType === 'touch' || (touchUI.enabled && e.pointerType !== 'mouse')) {
+      enableTouchUI();
+      if (touchUI.joy.id === null) startJoystick(e);
+      e.preventDefault();
+      return;
+    }
     const p = toVirtual(e); state.pointer.active = true; state.pointer.hasTarget = true;
     state.pointer.x = clamp(p.x, 125, 1075); state.pointer.y = clamp(p.y, 345, 650);
     if (state.boss && !state.boss.defeated && dist(p, state.boss) < 100) throwDream();
@@ -1481,14 +1566,20 @@
     e.preventDefault();
   });
   canvas.addEventListener('pointermove', e => {
+    if (touchUI.joy.id === e.pointerId) { moveJoystick(e); e.preventDefault(); return; }
     if (!state.pointer.active || state.mode !== 'playing') return;
     const p = toVirtual(e); state.pointer.x = clamp(p.x, 125, 1075); state.pointer.y = clamp(p.y, 345, 650);
     e.preventDefault();
   });
-  const releasePointer = () => { state.pointer.active = false; };
+  const releasePointer = e => {
+    if (e && touchUI.joy.id === e.pointerId) { endJoystick(); return; }
+    state.pointer.active = false;
+  };
   canvas.addEventListener('pointerup', releasePointer);
   canvas.addEventListener('pointercancel', releasePointer);
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
   // Small browser-QA hook; normal players never need it.
   window.__teddy = {
@@ -1509,7 +1600,11 @@
     boss: startBoss, reward: openReward, choose: chooseReward,
     cycle: nextCycle, points: n => { state.score += n; },
     win: () => { if (state.boss && !state.boss.defeated) { state.boss.hp = 0; defeatBoss(); } },
-    over: endGame, creep: (x = 600, y = 480) => { state.creepers.push(makeCreeper(x, y)); }
+    over: endGame, creep: (x = 600, y = 480) => { state.creepers.push(makeCreeper(x, y)); },
+    touch: enableTouchUI,
+    tick: (seconds = 1 / 60) => { let left = seconds; while (left > 0 && state.mode === 'playing') { const step = Math.min(1 / 60, left); update(step); left -= step; } return state.mode; },
+    steer: (x = 0, y = 0) => { if (x || y) { touchUI.joy.id = touchUI.joy.id === null ? -1 : touchUI.joy.id; touchUI.joy.x = x; touchUI.joy.y = y; } else { touchUI.joy.x = 0; touchUI.joy.y = 0; } },
+    charge: n => { state.hug = Math.max(0, Math.min(100, n)); updateHud(); }
   };
 
   buildRoom(); resetAttract(); resize(); updateHud(); requestAnimationFrame(frame);
